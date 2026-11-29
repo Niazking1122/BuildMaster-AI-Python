@@ -1,93 +1,112 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090b12">
-<title>BuildMaster AI — Personal Software Architect</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>BuildMaster AI</title>
 <style>
-:root{color-scheme:dark;--bg:#090b12;--panel:#121725;--line:#263147;--text:#eef2ff;--muted:#aab5ca;--accent:#9aa8ff;--green:#8de0b2}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#18213a 0,#090b12 55%);color:var(--text);font:16px system-ui,sans-serif}
-main{max-width:1050px;margin:auto;padding:20px}.top{padding:20px 0 12px}.tag{color:var(--accent);font-size:12px;letter-spacing:2px;font-weight:700}
-h1{margin:7px 0;font-size:clamp(30px,7vw,46px)}h2{font-size:19px;margin:0}p{color:var(--muted);line-height:1.55}
-.panel{background:#121725eF;border:1px solid var(--line);border-radius:18px;padding:17px;margin:15px 0;box-shadow:0 12px 36px #0003}
-.row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
-.status{font-size:12px;color:var(--muted)}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e4b65f;margin-right:6px}
-#chat{min-height:190px;max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px;background:#090f1c;border:1px solid var(--line);border-radius:14px;margin:14px 0}
-.msg{padding:11px 13px;border-radius:13px;white-space:pre-wrap;line-height:1.5;max-width:95%;overflow-wrap:anywhere}.me{background:#26345c;align-self:flex-end}.bot{background:#1a2634;align-self:flex-start}
-textarea,input{width:100%;background:#090f1c;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:13px;font:inherit}
-textarea{min-height:100px;resize:vertical}.field{margin:12px 0}.field label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
-button,.download{background:var(--accent);color:#080b14;border:0;border-radius:11px;padding:11px 16px;font-weight:750;cursor:pointer;text-decoration:none;display:inline-block}
-button.secondary{background:#263147;color:var(--text);border:1px solid #3b4964}button:disabled{opacity:.55;cursor:wait}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.small{font-size:12px;color:var(--muted)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#090f1c;padding:12px;border-radius:12px;border:1px solid var(--line);max-height:300px;overflow:auto}
-#files{display:flex;flex-direction:column;gap:7px;margin-top:12px}.file{background:#0c1322;border:1px solid var(--line);padding:10px;border-radius:10px;text-align:left;color:var(--text);width:100%;margin:0}
-.file.active{border-color:var(--accent)}.hidden{display:none}.good{color:var(--green)}
-@media(min-width:760px){.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}}
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--panel2:#18263d;--line:#2b3b55;--text:#eef4ff;--muted:#9fb0c8;--accent:#55d6be;--blue:#6ea8fe}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#0b1220,#111d32);color:var(--text);font:15px system-ui,Arial,sans-serif}
+header{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:#0b1220ed;backdrop-filter:blur(10px);z-index:2}
+.brand{font-size:20px;font-weight:800}.brand span{color:var(--accent)}.tag{font-size:12px;color:var(--muted)}
+main{max-width:1100px;margin:24px auto;padding:0 14px;display:grid;grid-template-columns:260px 1fr;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+h2{font-size:17px;margin:0 0 12px}p{color:var(--muted);line-height:1.55}
+button{border:0;border-radius:10px;padding:11px 14px;background:var(--accent);color:#08201d;font-weight:750;cursor:pointer}
+button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:not-allowed}
+textarea,input{width:100%;background:#0c1627;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px;font:inherit;outline:none}
+textarea{min-height:110px;resize:vertical}label{display:block;margin:12px 0 7px;color:var(--muted);font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tab{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.tab.active{background:#17483f;color:#cffff4;border-color:#2e8c7b}
+#output{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1423;border:1px solid var(--line);border-radius:12px;padding:14px;min-height:170px;color:#dce8fa}
+.small{font-size:12px;color:var(--muted)}.notice{border-left:3px solid #e8b65b;padding:10px 12px;background:#302719;border-radius:8px;color:#f8dfaa;font-size:13px;line-height:1.5}
+.memoryItem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.memoryItem button{padding:6px 9px;font-size:12px}
+footer{text-align:center;padding:22px;color:var(--muted);font-size:12px}
+@media(max-width:760px){main{grid-template-columns:1fr}.sidebar{order:2}header{padding:14px}.brand{font-size:18px}}
 </style>
 </head>
-<body><main>
-<header class="top">
-<div class="tag">YOUR PERSONAL SOFTWARE PARTNER</div>
-<h1>BuildMaster AI</h1>
-<p>Describe your idea. Plan it with AI, generate project files, inspect the code, and download a ZIP.</p>
-<div class="status"><span class="dot" id="dot"></span><span id="status">Checking server…</span></div>
-</header>
-
-<section class="panel">
-<div class="row"><h2>Architect Chat</h2><span class="small">Ask questions • Plan • Debug</span></div>
-<div id="chat"><div class="msg bot">Salam! 👋 زه BuildMaster AI یم. راته ووایه څه جوړول غواړې؟</div></div>
-<textarea id="message" placeholder="Write your idea or ask a coding question…"></textarea>
-<div class="actions"><button id="send">Send message</button><button class="secondary" id="clearChat">Clear chat</button></div>
+<body>
+<header><div><div class="brand">🧠 BuildMaster <span>AI</span></div><div class="tag">Your personal software-building workspace</div></div><button class="secondary" onclick="clearWorkspace()">New project</button></header>
+<main>
+<aside class="sidebar">
+<section class="card">
+<h2>Approved preferences</h2>
+<p class="small">Save your own project preferences on this device.</p>
+<label for="pref">Your preference</label>
+<input id="pref" placeholder="Example: Use simple design">
+<div class="actions"><button onclick="savePreference()">Save</button></div>
+<div id="preferences"></div>
 </section>
-
-<section class="panel">
-<div class="row"><h2>Build a Project</h2><span class="small">Generate files + ZIP</span></div>
-<p class="small">Describe the website or app you want. BuildMaster AI will prepare source files for you. Generated code is not automatically executed or deployed.</p>
-<div class="field"><label for="projectName">Project name</label><input id="projectName" value="my-project" maxlength="60"></div>
-<div class="field"><label for="description">What should BuildMaster create?</label><textarea id="description" placeholder="Example: Create a responsive task manager website with add, edit, delete, search, and local browser storage. Include a README."></textarea></div>
-<div class="actions"><button id="build">Generate project</button><a id="download" class="download hidden" href="#">Download ZIP</a></div>
-<div id="buildStatus" class="small" style="margin-top:10px"></div>
+<section class="card" style="margin-top:16px">
+<h2>How this version works</h2>
+<p class="small">This is the free HTML starter. It runs in your browser and does not need a payment card.</p>
+<div class="notice">Real AI answers and full app generation are not connected yet. A secure backend and an AI provider are needed for that; never put a private API key in this HTML file.</div>
 </section>
-
-<section class="panel hidden" id="previewPanel">
-<div class="row"><h2>Generated Project Files</h2><span class="small" id="fileCount"></span></div>
-<div class="two">
-<div id="files"></div>
-<div><div class="small" id="selectedFile">Select a file to preview</div><pre id="codePreview">Generated source code will appear here.</pre></div>
+</aside>
+<section class="card">
+<div class="tabs">
+<button class="tab active" id="chatTab" onclick="showTab('chat')">Architect chat</button>
+<button class="tab" id="planTab" onclick="showTab('plan')">Project planner</button>
 </div>
+<div id="chatView">
+<h2>Tell me what you want to build</h2>
+<p>Describe your website or app idea. This starter will help you organize the request into a clear build brief.</p>
+<textarea id="idea" placeholder="Example: Build a school management website with student records, attendance and fees..."></textarea>
+<div class="actions"><button onclick="makeBrief()">Prepare build brief</button><button class="secondary" onclick="copyOutput()">Copy result</button></div>
+</div>
+<div id="planView" hidden>
+<h2>Project planner</h2>
+<label for="projectName">Project name</label><input id="projectName" placeholder="My new app">
+<label for="features">Main features (one per line)</label><textarea id="features" placeholder="User sign up&#10;Dashboard&#10;Admin panel"></textarea>
+<div class="actions"><button onclick="makePlan()">Create project plan</button><button class="secondary" onclick="copyOutput()">Copy result</button></div>
+</div>
+<h2 style="margin-top:20px">Workspace output</h2>
+<div id="output">Your project brief or plan will appear here.</div>
+<div class="actions"><button class="secondary" onclick="downloadText()">Download result (.txt)</button></div>
+<p class="small">Your saved preferences are stored only in this browser on this device.</p>
 </section>
-
-<section class="panel">
-<div class="row"><h2>Approved Memory</h2><button class="secondary" id="refresh" type="button">Refresh</button></div>
-<p class="small">Review and save preferences, decisions, or ideas. This starter uses a local JSON file; some free hosts may reset local files.</p>
-<div class="field"><label for="preferences">Preferences (one per line)</label><textarea id="preferences" rows="3" placeholder="I prefer simple Roman Pashto instructions&#10;I mainly use Android"></textarea></div>
-<div class="field"><label for="decisions">Project decisions (one per line)</label><textarea id="decisions" rows="3" placeholder="BuildMaster AI is the active project"></textarea></div>
-<div class="field"><label for="ideas">Ideas (one per line)</label><textarea id="ideas" rows="3" placeholder="Add a visual app preview"></textarea></div>
-<div class="actions"><button id="saveMemory">Save approved memory</button></div>
-<div id="memoryStatus" class="small"></div>
-</section>
-<p class="small">BuildMaster AI starter. Requires an OpenAI API key and a model available to your account. API usage may cost money. Never put API keys in this page or commit them to GitHub.</p>
 </main>
+<footer>BuildMaster AI • Free HTML starter</footer>
 <script>
-const $=s=>document.querySelector(s);
-const chat=$('#chat'), input=$('#message'), send=$('#send');
-function bubble(text,who){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
-async function api(url,options={}){const r=await fetch(url,options);let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.detail||'Request failed');return data}
-async function status(){try{const j=await api('/api/health');$('#status').textContent=j.ai_configured?'AI connection configured':'Server ready — AI key not configured';$('#dot').style.background=j.ai_configured?'#8de0b2':'#e4b65f'}catch{$('#status').textContent='Server unavailable';$('#dot').style.background='#ef7777'}}
-async function loadMemory(){try{const m=await api('/api/memory');$('#preferences').value=(m.preferences||[]).join('\n');$('#decisions').value=(m.decisions||[]).join('\n');$('#ideas').value=(m.ideas||[]).join('\n');$('#memoryStatus').textContent='Memory loaded.'}catch(e){$('#memoryStatus').textContent=e.message}}
-function lines(id){return $(id).value.split('\n').map(x=>x.trim()).filter(Boolean)}
-send.onclick=async()=>{const message=input.value.trim();if(!message)return;input.value='';bubble(message,'me');send.disabled=true;try{const j=await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});bubble(j.reply||'No reply received.','bot')}catch(e){bubble(e.message,'bot')}finally{send.disabled=false}};
-input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send.click()}});
-$('#clearChat').onclick=()=>{chat.innerHTML='<div class="msg bot">Chat cleared. What would you like to build?</div>'};
-$('#build').onclick=async()=>{const description=$('#description').value.trim();if(description.length<10){$('#buildStatus').textContent='Please describe your project in at least 10 characters.';return}
-const btn=$('#build');btn.disabled=true;btn.textContent='Generating…';$('#buildStatus').textContent='AI is preparing the project files. Please wait.';
-$('#download').classList.add('hidden');$('#previewPanel').classList.add('hidden');
-try{const j=await api('/api/build',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({description,project_name:$('#projectName').value.trim()||'my-project'})});
-$('#buildStatus').textContent=j.summary+' '+j.note;$('#download').href=j.download_url;$('#download').classList.remove('hidden');$('#previewPanel').classList.remove('hidden');$('#fileCount').textContent=j.files.length+' files';
-const list=$('#files');list.innerHTML='';const preview=$('#codePreview'),selected=$('#selectedFile');
-j.files.forEach((f,i)=>{const b=document.createElement('button');b.className='file'+(i===0?' active':'');b.textContent=f.path;b.onclick=()=>{list.querySelectorAll('.file').forEach(x=>x.classList.remove('active'));b.classList.add('active');selected.textContent=f.path;preview.textContent=f.content};list.appendChild(b);if(i===0){selected.textContent=f.path;preview.textContent=f.content}});
-}catch(e){$('#buildStatus').textContent=e.message}finally{btn.disabled=false;btn.textContent='Generate project'}};
-$('#saveMemory').onclick=async()=>{try{await api('/api/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({preferences:lines('#preferences'),decisions:lines('#decisions'),ideas:lines('#ideas')})});$('#memoryStatus').textContent='Approved memory saved.'}catch(e){$('#memoryStatus').textContent=e.message}};
-$('#refresh').onclick=loadMemory;status();loadMemory();
-</script></body></html>
+const $=id=>document.getElementById(id);
+function showTab(which){
+  $('chatView').hidden=which!=='chat'; $('planView').hidden=which!=='plan';
+  $('chatTab').classList.toggle('active',which==='chat'); $('planTab').classList.toggle('active',which==='plan');
+}
+function makeBrief(){
+  const idea=$('idea').value.trim();
+  if(!idea){$('output').textContent='Please describe your app idea first.';return;}
+  const prefs=JSON.parse(localStorage.getItem('bm_prefs')||'[]');
+  $('output').textContent=`BUILD BRIEF\n\nProject idea:\n${idea}\n\nSuggested next steps:\n1. Confirm the target users.\n2. List the essential pages and features.\n3. Choose the data that must be stored.\n4. Design the user interface.\n5. Build and test the application.\n\nSaved preferences:\n${prefs.length?prefs.map(x=>'- '+x).join('\n'):'No preferences saved yet.'}\n\nNote: This is an organized brief, not AI-generated application code.`;
+}
+function makePlan(){
+  const name=$('projectName').value.trim()||'Untitled project';
+  const features=$('features').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!features.length){$('output').textContent='Add at least one feature first.';return;}
+  $('output').textContent=`PROJECT PLAN: ${name}\n\n${features.map((f,i)=>`${i+1}. ${f}`).join('\n')}\n\nBUILD ORDER\n1. Confirm requirements\n2. Create page layout\n3. Implement each feature\n4. Connect secure backend and database if needed\n5. Test on mobile and desktop\n6. Publish the project`;
+}
+function savePreference(){
+ const value=$('pref').value.trim(); if(!value)return;
+ const arr=JSON.parse(localStorage.getItem('bm_prefs')||'[]');arr.push(value);
+ localStorage.setItem('bm_prefs',JSON.stringify([...new Set(arr)]));$('pref').value='';renderPreferences();
+}
+function renderPreferences(){
+ const arr=JSON.parse(localStorage.getItem('bm_prefs')||'[]');
+ $('preferences').innerHTML='';
+ arr.forEach((item,index)=>{const row=document.createElement('div');row.className='memoryItem';
+ const span=document.createElement('span');span.textContent=item;
+ const btn=document.createElement('button');btn.className='secondary';btn.textContent='Delete';btn.onclick=()=>{const a=JSON.parse(localStorage.getItem('bm_prefs')||'[]');a.splice(index,1);localStorage.setItem('bm_prefs',JSON.stringify(a));renderPreferences();};
+ row.append(span,btn);$('preferences').append(row);});
+}
+async function copyOutput(){try{await navigator.clipboard.writeText($('output').textContent);alert('Copied.');}catch(e){alert('Select and copy the text manually.');}}
+function downloadText(){const blob=new Blob([$('output').textContent],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='buildmaster-result.txt';a.click();URL.revokeObjectURL(a.href);}
+function clearWorkspace(){if(confirm('Start a new project?')){$('idea').value='';$('projectName').value='';$('features').value='';$('output').textContent='Your project brief or plan will appear here.';showTab('chat');}}
+renderPreferences();
+</script>
+</body>
+</html>
