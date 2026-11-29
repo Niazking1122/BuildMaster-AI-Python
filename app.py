@@ -1,3 +1,4 @@
+
 import os
 import json
 import re
@@ -22,7 +23,7 @@ MAX_FILES = 25
 MAX_FILE_CHARS = 120000
 generated_zips = {}
 
-app = FastAPI(title="BuildMaster AI", version="3.0")
+app = FastAPI(title="BuildMaster AI", version="3.1")
 
 if STATIC_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -127,27 +128,27 @@ def validate_project_files(raw: Any):
 
 def ask_gemini(prompt, instructions):
     client = get_client()
-    try:
-        response = client.models.generate_content(
-            model=get_model(),
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=instructions,
-                max_output_tokens=8192,
-                temperature=0.6
-            )
+
+    response = client.models.generate_content(
+        model=get_model(),
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=instructions,
+            max_output_tokens=8192,
+            temperature=0.6
         )
-        if not response.text:
-            raise ValueError("Gemini returned an empty response.")
-        return response.text
-    finally:
-        client.close()
+    )
+
+    if not response.text:
+        raise ValueError("Gemini returned an empty response.")
+
+    return response.text
 
 
 @app.get("/")
 def home():
-    index = ROOT / "index.html"
     static_index = STATIC_DIR / "index.html"
+    index = ROOT / "index.html"
 
     if static_index.is_file():
         return FileResponse(static_index)
@@ -249,25 +250,25 @@ Rules:
 - Do not claim that files were tested or deployed.
 """
 
-    client = get_client()
-
     try:
-        try:
-            response = client.models.generate_content(
-                model=get_model(),
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=(
-                        "You are an expert software architect. "
-                        "Return valid JSON only, without Markdown fences."
-                    ),
-                    response_mime_type="application/json",
-                    max_output_tokens=16000,
-                    temperature=0.4
-                )
+        client = get_client()
+
+        response = client.models.generate_content(
+            model=get_model(),
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=(
+                    "You are an expert software architect. "
+                    "Return valid JSON only, without Markdown fences."
+                ),
+                response_mime_type="application/json",
+                max_output_tokens=16000,
+                temperature=0.4
             )
-        finally:
-            client.close()
+        )
+
+        if not response.text:
+            raise ValueError("Gemini returned an empty build response.")
 
         result = json.loads(response.text)
         files = validate_project_files(result)
