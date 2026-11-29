@@ -23,7 +23,7 @@ MAX_FILES = 25
 MAX_FILE_CHARS = 120000
 generated_zips = {}
 
-app = FastAPI(title="BuildMaster AI", version="3.1")
+app = FastAPI(title="BuildMaster AI", version="3.2")
 
 if STATIC_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -147,14 +147,15 @@ def ask_gemini(prompt, instructions):
 
 @app.get("/")
 def home():
-    static_index = STATIC_DIR / "index.html"
+    # Prefer the connected frontend at the repository root.
     index = ROOT / "index.html"
-
-    if static_index.is_file():
-        return FileResponse(static_index)
+    static_index = STATIC_DIR / "index.html"
 
     if index.is_file():
         return FileResponse(index)
+
+    if static_index.is_file():
+        return FileResponse(static_index)
 
     return HTMLResponse("<h2>BuildMaster AI backend is running.</h2>")
 
