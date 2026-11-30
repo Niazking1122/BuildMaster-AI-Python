@@ -136,9 +136,7 @@ def get_client():
 
 
 def get_model():
-    return os.getenv(
-        "GEMINI_MODEL",
-        "gemini-3.8-flash"
+    return "gemini-3.8-flash"
     )
 
 
