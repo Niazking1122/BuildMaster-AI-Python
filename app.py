@@ -1,4 +1,3 @@
-
 import os
 import json
 import re
@@ -6,11 +5,17 @@ import io
 import uuid
 import zipfile
 import logging
+import time
+
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse, HTMLResponse
+from fastapi.responses import (
+    FileResponse,
+    StreamingResponse,
+    HTMLResponse
+)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from google import genai
@@ -34,7 +39,7 @@ generated_zips = {}
 
 app = FastAPI(
     title="BuildMaster AI",
-    version="3.3"
+    version="3.4"
 )
 
 if STATIC_DIR.is_dir():
@@ -129,7 +134,7 @@ def get_client():
     if not key:
         raise HTTPException(
             status_code=503,
-            detail="GEMINI_API_KEY is missing in hosting environment."
+            detail="GEMINI_API_KEY is missing."
         )
 
     return genai.Client(api_key=key)
@@ -137,40 +142,110 @@ def get_client():
 
 def get_model():
     return "gemini-3.8-flash"
+
+
+def generate_with_retry(
+    prompt,
+    instructions,
+    json_mode=False,
+    max_tokens=8192,
+    temperature=0.6
+):
+    client = get_client()
+
+    config_options = {
+        "system_instruction": instructions,
+        "max_output_tokens": max_tokens,
+        "temperature": temperature
+    }
+
+    if json_mode:
+        config_options["response_mime_type"] = "application/json"
+
+    config = types.GenerateContentConfig(
+        **config_options
     )
+
+    for attempt in range(3):
+        try:
+            logging.info(
+                "Gemini request: model=%s attempt=%s",
+                get_model(),
+                attempt + 1
+            )
+
+            response = client.models.generate_content(
+                model=get_model(),
+                contents=prompt,
+                config=config
+            )
+
+            if not response.text:
+                raise ValueError(
+                    "Gemini returned an empty response."
+                )
+
+            logging.info(
+                "Gemini response received successfully."
+            )
+
+            return response.text
+
+        except Exception as exc:
+
+            error_text = str(exc)
+
+            status = getattr(
+                exc,
+                "code",
+                None
+            )
+
+            if not isinstance(status, int):
+                status = getattr(
+                    exc,
+                    "status_code",
+                    None
+                )
+
+            temporary = (
+                status in (429, 500, 502, 503, 504)
+                or any(
+                    code in error_text
+                    for code in (
+                        "429",
+                        "500",
+                        "502",
+                        "503",
+                        "504",
+                        "UNAVAILABLE"
+                    )
+                )
+            )
+
+            if temporary and attempt < 2:
+                wait_seconds = 4 * (attempt + 1)
+
+                logging.warning(
+                    "Gemini temporarily unavailable. "
+                    "Retrying in %s seconds.",
+                    wait_seconds
+                )
+
+                time.sleep(wait_seconds)
+                continue
+
+            logging.exception("GEMINI ERROR")
+            raise
 
 
 def ask_gemini(prompt, instructions):
-    try:
-        client = get_client()
-
-        logging.info(
-            "Sending request to Gemini model: %s",
-            get_model()
-        )
-
-        response = client.models.generate_content(
-            model=get_model(),
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=instructions,
-                max_output_tokens=8192,
-                temperature=0.6
-            )
-        )
-
-        if not response.text:
-            raise ValueError(
-                "Gemini returned an empty response."
-            )
-
-        logging.info("Gemini response received successfully.")
-
-        return response.text
-
-    except Exception:
-        logging.exception("BUILDMASTER GEMINI ERROR")
-        raise
+    return generate_with_retry(
+        prompt,
+        instructions,
+        max_tokens=8192,
+        temperature=0.6
+    )
 
 
 # -----------------------------
@@ -190,6 +265,7 @@ def clean_project_name(value):
 
 
 def validate_project_files(raw: Any):
+
     if (
         not isinstance(raw, dict)
         or not isinstance(raw.get("files"), list)
@@ -377,12 +453,25 @@ def chat(payload: ChatInput):
 
         logging.exception("CHAT API ERROR")
 
+        error_text = str(exc)
+
+        if (
+            "503" in error_text
+            or "429" in error_text
+            or "UNAVAILABLE" in error_text
+        ):
+            return {
+                "ok": True,
+                "reply": (
+                    "Gemini is temporarily busy. "
+                    "Please try again in a few minutes."
+                ),
+                "memory": memory_data
+            }
+
         raise HTTPException(
             status_code=502,
-            detail=(
-                "Gemini chat failed: "
-                + str(exc)[:500]
-            )
+            detail="Chat service temporarily failed."
         )
 
 
@@ -427,33 +516,23 @@ Rules:
 
     try:
 
-        client = get_client()
-
         logging.info(
             "Starting project build: %s",
             project_name
         )
 
-        response = client.models.generate_content(
-            model=get_model(),
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=(
-                    "You are an expert software architect. "
-                    "Return valid JSON only, without Markdown fences."
-                ),
-                response_mime_type="application/json",
-                max_output_tokens=16000,
-                temperature=0.4
-            )
+        response_text = generate_with_retry(
+            prompt,
+            (
+                "You are an expert software architect. "
+                "Return valid JSON only, without Markdown fences."
+            ),
+            json_mode=True,
+            max_tokens=16000,
+            temperature=0.4
         )
 
-        if not response.text:
-            raise ValueError(
-                "Gemini returned an empty build response."
-            )
-
-        result = json.loads(response.text)
+        result = json.loads(response_text)
 
         files = validate_project_files(result)
 
@@ -509,12 +588,24 @@ Rules:
 
         logging.exception("BUILD API ERROR")
 
+        error_text = str(exc)
+
+        if (
+            "503" in error_text
+            or "429" in error_text
+            or "UNAVAILABLE" in error_text
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Google Gemini is busy. "
+                    "Please try building again later."
+                )
+            )
+
         raise HTTPException(
             status_code=502,
-            detail=(
-                "Build failed: "
-                + str(exc)[:500]
-            )
+            detail="Project build failed. Please try again."
         )
 
 
