@@ -5,6 +5,7 @@ import re
 import io
 import uuid
 import zipfile
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -15,53 +16,101 @@ from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
 
+
+# -----------------------------
+# SETTINGS
+# -----------------------------
+
+logging.basicConfig(level=logging.INFO)
+
 ROOT = Path(__file__).parent
 STATIC_DIR = ROOT / "static"
 MEMORY_FILE = ROOT / "memory.json"
 
 MAX_FILES = 25
 MAX_FILE_CHARS = 120000
+
 generated_zips = {}
 
-app = FastAPI(title="BuildMaster AI", version="3.2")
+app = FastAPI(
+    title="BuildMaster AI",
+    version="3.3"
+)
 
 if STATIC_DIR.is_dir():
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount(
+        "/static",
+        StaticFiles(directory=STATIC_DIR),
+        name="static"
+    )
 
+
+# -----------------------------
+# MEMORY
+# -----------------------------
 
 def default_memory():
-    return {"preferences": [], "decisions": [], "ideas": []}
+    return {
+        "preferences": [],
+        "decisions": [],
+        "ideas": []
+    }
 
 
 def load_memory():
     if MEMORY_FILE.exists():
         try:
-            data = json.loads(MEMORY_FILE.read_text(encoding="utf-8"))
+            data = json.loads(
+                MEMORY_FILE.read_text(encoding="utf-8")
+            )
+
             if isinstance(data, dict):
                 defaults = default_memory()
+
                 for key in defaults:
                     if isinstance(data.get(key), list):
                         defaults[key] = data[key][:100]
+
                 return defaults
+
         except Exception:
-            pass
+            logging.exception("MEMORY LOAD ERROR")
+
     return default_memory()
 
 
 def save_memory(data):
     MEMORY_FILE.write_text(
-        json.dumps(data, ensure_ascii=False, indent=2),
+        json.dumps(
+            data,
+            ensure_ascii=False,
+            indent=2
+        ),
         encoding="utf-8"
     )
 
 
+# -----------------------------
+# INPUT MODELS
+# -----------------------------
+
 class ChatInput(BaseModel):
-    message: str = Field(min_length=1, max_length=12000)
+    message: str = Field(
+        min_length=1,
+        max_length=12000
+    )
 
 
 class BuildInput(BaseModel):
-    description: str = Field(min_length=10, max_length=12000)
-    project_name: str = Field(default="my-project", max_length=60)
+    description: str = Field(
+        min_length=10,
+        max_length=12000
+    )
+
+    project_name: str = Field(
+        default="my-project",
+        max_length=60
+    )
 
 
 class MemoryInput(BaseModel):
@@ -70,37 +119,99 @@ class MemoryInput(BaseModel):
     ideas: list[str] | None = None
 
 
+# -----------------------------
+# GEMINI CONNECTION
+# -----------------------------
+
 def get_client():
     key = os.getenv("GEMINI_API_KEY")
+
     if not key:
         raise HTTPException(
             status_code=503,
             detail="GEMINI_API_KEY is missing in hosting environment."
         )
+
     return genai.Client(api_key=key)
 
 
 def get_model():
-    return os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    return os.getenv(
+        "GEMINI_MODEL",
+        "gemini-2.5-flash"
+    )
 
+
+def ask_gemini(prompt, instructions):
+    try:
+        client = get_client()
+
+        logging.info(
+            "Sending request to Gemini model: %s",
+            get_model()
+        )
+
+        response = client.models.generate_content(
+            model=get_model(),
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=instructions,
+                max_output_tokens=8192,
+                temperature=0.6
+            )
+        )
+
+        if not response.text:
+            raise ValueError(
+                "Gemini returned an empty response."
+            )
+
+        logging.info("Gemini response received successfully.")
+
+        return response.text
+
+    except Exception:
+        logging.exception("BUILDMASTER GEMINI ERROR")
+        raise
+
+
+# -----------------------------
+# PROJECT HELPERS
+# -----------------------------
 
 def clean_project_name(value):
-    value = re.sub(r"[^a-zA-Z0-9_-]+", "-", value.strip())
-    return (value.strip("-_") or "my-project")[:50]
+    value = re.sub(
+        r"[^a-zA-Z0-9_-]+",
+        "-",
+        value.strip()
+    )
+
+    return (
+        value.strip("-_") or "my-project"
+    )[:50]
 
 
 def validate_project_files(raw: Any):
-    if not isinstance(raw, dict) or not isinstance(raw.get("files"), list):
-        raise ValueError("Invalid AI files response.")
+    if (
+        not isinstance(raw, dict)
+        or not isinstance(raw.get("files"), list)
+    ):
+        raise ValueError(
+            "Invalid AI files response."
+        )
 
     files = []
     seen = set()
 
     for item in raw["files"][:MAX_FILES]:
+
         if not isinstance(item, dict):
             continue
 
-        path = str(item.get("path", "")).replace("\\", "/").strip()
+        path = str(
+            item.get("path", "")
+        ).replace("\\", "/").strip()
+
         content = item.get("content", "")
 
         if not path or not isinstance(content, str):
@@ -108,46 +219,38 @@ def validate_project_files(raw: Any):
 
         parts = Path(path).parts
 
-        if path.startswith("/") or ".." in parts or ":" in path:
+        if (
+            path.startswith("/")
+            or ".." in parts
+            or ":" in path
+        ):
             continue
 
         if path in seen:
             continue
 
         seen.add(path)
+
         files.append({
             "path": path,
             "content": content[:MAX_FILE_CHARS]
         })
 
     if not files:
-        raise ValueError("No safe project files returned.")
+        raise ValueError(
+            "No safe project files returned."
+        )
 
     return files
 
 
-def ask_gemini(prompt, instructions):
-    client = get_client()
-
-    response = client.models.generate_content(
-        model=get_model(),
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=instructions,
-            max_output_tokens=8192,
-            temperature=0.6
-        )
-    )
-
-    if not response.text:
-        raise ValueError("Gemini returned an empty response.")
-
-    return response.text
-
+# -----------------------------
+# HOME PAGE
+# -----------------------------
 
 @app.get("/")
 def home():
-    # Prefer the connected frontend at the repository root.
+
     index = ROOT / "index.html"
     static_index = STATIC_DIR / "index.html"
 
@@ -157,19 +260,34 @@ def home():
     if static_index.is_file():
         return FileResponse(static_index)
 
-    return HTMLResponse("<h2>BuildMaster AI backend is running.</h2>")
+    return HTMLResponse(
+        "<h2>BuildMaster AI backend is running.</h2>"
+    )
 
+
+# -----------------------------
+# HEALTH CHECK
+# -----------------------------
 
 @app.get("/api/health")
 def health():
-    configured = bool(os.getenv("GEMINI_API_KEY"))
+
+    configured = bool(
+        os.getenv("GEMINI_API_KEY")
+    )
+
     return {
         "ok": True,
         "provider": "Google Gemini",
+        "model": get_model(),
         "ai_configured": configured,
         "build_enabled": configured
     }
 
+
+# -----------------------------
+# MEMORY API
+# -----------------------------
 
 @app.get("/api/memory")
 def memory():
@@ -178,10 +296,17 @@ def memory():
 
 @app.post("/api/memory")
 def update_memory(payload: MemoryInput):
+
     current = load_memory()
 
-    for key in ("preferences", "decisions", "ideas"):
+    for key in (
+        "preferences",
+        "decisions",
+        "ideas"
+    ):
+
         value = getattr(payload, key)
+
         if value is not None:
             current[key] = [
                 str(x)[:500]
@@ -189,12 +314,30 @@ def update_memory(payload: MemoryInput):
                 if str(x).strip()
             ]
 
-    save_memory(current)
-    return {"ok": True, "memory": current}
+    try:
+        save_memory(current)
 
+    except Exception:
+        logging.exception("MEMORY SAVE ERROR")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Could not save memory."
+        )
+
+    return {
+        "ok": True,
+        "memory": current
+    }
+
+
+# -----------------------------
+# CHAT API
+# -----------------------------
 
 @app.post("/api/chat")
 def chat(payload: ChatInput):
+
     memory_data = load_memory()
 
     instructions = (
@@ -207,37 +350,70 @@ def chat(payload: ChatInput):
     )
 
     prompt = (
-        "User message:\n" + payload.message +
-        "\n\nApproved memory:\n" +
-        json.dumps(memory_data, ensure_ascii=False)
+        "User message:\n"
+        + payload.message
+        + "\n\nApproved memory:\n"
+        + json.dumps(
+            memory_data,
+            ensure_ascii=False
+        )
     )
 
     try:
-        reply = ask_gemini(prompt, instructions)
-        return {"reply": reply, "memory": memory_data}
+
+        reply = ask_gemini(
+            prompt,
+            instructions
+        )
+
+        return {
+            "ok": True,
+            "reply": reply,
+            "memory": memory_data
+        }
+
     except HTTPException:
         raise
+
     except Exception as exc:
+
+        logging.exception("CHAT API ERROR")
+
         raise HTTPException(
             status_code=502,
-            detail=f"Gemini error: {str(exc)[:200]}"
+            detail=(
+                "Gemini chat failed: "
+                + str(exc)[:500]
+            )
         )
 
 
+# -----------------------------
+# BUILD PROJECT API
+# -----------------------------
+
 @app.post("/api/build")
 def build_project(payload: BuildInput):
-    project_name = clean_project_name(payload.project_name)
+
+    project_name = clean_project_name(
+        payload.project_name
+    )
 
     prompt = f"""
-Create a complete starter software project for this request:
+Create a complete starter software project
+for this request:
 
 {payload.description}
 
 Return ONLY valid JSON:
+
 {{
   "summary": "short explanation",
   "files": [
-    {{"path": "index.html", "content": "complete code"}}
+    {{
+      "path": "index.html",
+      "content": "complete code"
+    }}
   ]
 }}
 
@@ -252,7 +428,13 @@ Rules:
 """
 
     try:
+
         client = get_client()
+
+        logging.info(
+            "Starting project build: %s",
+            project_name
+        )
 
         response = client.models.generate_content(
             model=get_model(),
@@ -269,17 +451,24 @@ Rules:
         )
 
         if not response.text:
-            raise ValueError("Gemini returned an empty build response.")
+            raise ValueError(
+                "Gemini returned an empty build response."
+            )
 
         result = json.loads(response.text)
+
         files = validate_project_files(result)
 
         archive = io.BytesIO()
 
         with zipfile.ZipFile(
-            archive, "w", zipfile.ZIP_DEFLATED
+            archive,
+            "w",
+            zipfile.ZIP_DEFLATED
         ) as zf:
+
             for file in files:
+
                 zf.writestr(
                     f"{project_name}/{file['path']}",
                     file["content"]
@@ -293,28 +482,51 @@ Rules:
         )
 
         while len(generated_zips) > 10:
-            generated_zips.pop(next(iter(generated_zips)))
+            generated_zips.pop(
+                next(iter(generated_zips))
+            )
+
+        logging.info(
+            "Project ZIP created successfully: %s",
+            project_name
+        )
 
         return {
             "ok": True,
             "project_name": project_name,
-            "summary": str(result.get("summary", ""))[:1500],
+            "summary": str(
+                result.get("summary", "")
+            )[:1500],
             "files": files,
-            "download_url": f"/api/download/{download_id}",
+            "download_url": (
+                f"/api/download/{download_id}"
+            ),
             "note": "Files have not been run or tested."
         }
 
     except HTTPException:
         raise
+
     except Exception as exc:
+
+        logging.exception("BUILD API ERROR")
+
         raise HTTPException(
             status_code=502,
-            detail=f"Build error: {str(exc)[:200]}"
+            detail=(
+                "Build failed: "
+                + str(exc)[:500]
+            )
         )
 
 
+# -----------------------------
+# DOWNLOAD PROJECT ZIP
+# -----------------------------
+
 @app.get("/api/download/{download_id}")
 def download_project(download_id: str):
+
     item = generated_zips.get(download_id)
 
     if not item:
@@ -329,6 +541,7 @@ def download_project(download_id: str):
         io.BytesIO(content),
         media_type="application/zip",
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"'
+            "Content-Disposition":
+            f'attachment; filename="{filename}"'
         }
     )
